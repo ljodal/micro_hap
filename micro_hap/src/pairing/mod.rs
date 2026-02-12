@@ -205,12 +205,17 @@ impl SessionId {
 }
 
 /// Represents the 8 digit pairing code the user is prompted for during the pairing procedure.
+///
+/// This is used by [`SetupInfo`] to create the verifier used during the pairing procedure.
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-#[derive(Debug, Copy, Clone)]
+#[derive(Debug, Copy, Clone, Eq, PartialEq)]
 pub struct PairCode([u8; 8 + 2]);
 impl PairCode {
     /// Create the pairing code from an array of digits, for example \[1,1,1,2,2,3,3,3\].
+    ///
+    /// Values must be only one digit long, so one of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+    ///
     pub const fn from_digits(v: [u8; 8]) -> Result<Self, ()> {
         // all values must be within 0-9
         let mut i = 0;
@@ -220,7 +225,48 @@ impl PairCode {
             }
             i += 1;
         }
-        // digits are all 0..9, calculate the offset for '0' in ascii
+
+        // Codes that contain only a single value are not allowed.
+        let mut c = 0;
+        while c < 10 {
+            i = 0;
+            let mut identical = true;
+            while i < v.len() {
+                if v[i] != c {
+                    identical = false;
+                }
+                i += 1;
+            }
+            if identical {
+                return Err(());
+            }
+            c += 1;
+        }
+
+        // and finally, check 0..8 and 8..0
+        {
+            let mut count_down = 8;
+            let mut count_up = 1;
+            i = 0;
+            let mut identical_up = true;
+            let mut identical_down = true;
+            while i < v.len() {
+                if v[i] != count_up {
+                    identical_up = false;
+                }
+                if v[i] != count_down {
+                    identical_down = false;
+                }
+                i += 1;
+                count_up += 1;
+                count_down -= 1;
+            }
+            if identical_up || identical_down {
+                return Err(());
+            }
+        }
+
+        // Digits are all 0..9, calculate the offset for '0' in ascii
         let offset = '0' as u8;
         Ok(Self([
             offset + v[0],
@@ -576,17 +622,22 @@ impl Into<u8> for TLVType {
 // https://github.com/apple/HomeKitADK/blob/fb201f98f5fdc7fef6a455054f08b59cca5d1ec8/PAL/HAPBase.h#L178-L182
 #[cfg_attr(feature = "serde", derive(serde::Deserialize, serde::Serialize))]
 /// Setup information created during device commissioning.
+///
+/// This is used during the secure remote password exchange.
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
 #[derive(PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Debug)]
 pub struct SetupInfo {
     /// Salt used to create the verifier.
     pub salt: [u8; 16],
-    /// Verifier created for the pairing code and salt. See `PairingCode` for how to create this.
+    /// Verifier created for the pairing code and salt. See [`PairCode`] for how to create this.
     #[cfg_attr(feature = "serde", serde(with = "serde_support::arrays"))]
     pub verifier: [u8; 384],
 }
 
 impl SetupInfo {
+    /// Calculate the verifier from the specified salt and pair code.
+    ///
+    /// This is a cryptographically complex operation, an RPi 2350 takes 800ms to perform this computation.
     pub fn assign_from(&mut self, salt: [u8; 16], pair_code: PairCode) {
         self.salt = salt;
         pair_code.calculate_verifier(&self.salt, &mut self.verifier);
@@ -957,5 +1008,22 @@ pub mod test {
         assert_eq!(info, back);
         assert_eq!(back.salt, salt);
         assert_eq!(back.verifier, verifier);
+    }
+
+    #[test]
+    fn test_paircode_rejections() {
+        assert!(PairCode::from_digits([1, 0, 0, 0, 0, 0, 0, 0]).is_ok());
+        assert!(PairCode::from_digits([1, 2, 3, 4, 4, 5, 6, 7]).is_ok());
+        assert!(PairCode::from_digits([100, 0, 0, 0, 0, 0, 0, 0]).is_err());
+        for i in 0..=9 {
+            assert!(PairCode::from_digits([i; 8]).is_err());
+        }
+        assert!(PairCode::from_digits([1, 2, 3, 4, 5, 6, 7, 8]).is_err());
+        assert!(PairCode::from_digits([8, 7, 6, 5, 4, 3, 2, 1]).is_err());
+        // This is the default test code, it is good.
+        assert_eq!(
+            PairCode::from_str("111-22-333").unwrap(),
+            PairCode::from_digits([1, 1, 1, 2, 2, 3, 3, 3]).unwrap()
+        )
     }
 }
