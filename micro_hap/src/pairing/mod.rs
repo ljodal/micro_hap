@@ -625,7 +625,7 @@ impl Into<u8> for TLVType {
 ///
 /// This is used during the secure remote password exchange.
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
-#[derive(PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Debug)]
+#[derive(PartialEq, Eq, FromBytes, IntoBytes, Immutable, KnownLayout, Debug, Copy, Clone)]
 pub struct SetupInfo {
     /// Salt used to create the verifier.
     pub salt: [u8; 16],
