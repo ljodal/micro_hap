@@ -267,9 +267,15 @@ impl AccessoryInformationService {
                 name: stringify!(characteristic::IDENTIFY),
             },
         )?;
-        value_store.copy_from_slice(trouble_host::types::gatt_traits::AsGatt::as_gatt(&value));
-        let _svc_ais_chr_identify_descr = svc_ais_chr_identify_builder
-            .add_descriptor_ro::<u16, _>(descriptor::CHARACTERISTIC_INSTANCE_UUID, value_store);
+        let _svc_ais_chr_identify_descr = svc_ais_chr_identify_builder.add_descriptor::<u16, _>(
+            descriptor::CHARACTERISTIC_INSTANCE_UUID,
+            trouble_host::attribute::AttPermissions {
+                read: trouble_host::attribute::PermissionLevel::Allowed,
+                write: trouble_host::attribute::PermissionLevel::NotAllowed,
+            },
+            value,
+            value_store,
+        );
         let chr_identify = svc_ais_chr_identify_builder.build();
         let charid_identify = CharId(iid);
         let iid = iid + 1;

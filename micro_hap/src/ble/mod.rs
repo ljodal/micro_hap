@@ -1373,25 +1373,33 @@ impl<'c> HapPeripheralContext<'c> {
                 }
             }
             GattEvent::Write(event) => {
+                let handle = event.handle();
+                // `WriteEvent::data()` was removed in trouble-host 0.7; the written bytes are now
+                // reached through the underlying `GattData`. Take ownership of the payload so the
+                // borrowed slice stays valid across the await, then reply on it afterwards.
+                let payload = event.into_payload();
+                let data = match payload.incoming() {
+                    trouble_host::att::AttClient::Request(trouble_host::att::AttReq::Write {
+                        data,
+                        ..
+                    })
+                    | trouble_host::att::AttClient::Command(trouble_host::att::AttCmd::Write {
+                        data,
+                        ..
+                    }) => data,
+                    _ => &[],
+                };
                 let resp = self
-                    .handle_write_incoming_entry(
-                        pair_support,
-                        accessory,
-                        &event.data(),
-                        event.handle(),
-                    )
+                    .handle_write_incoming_entry(pair_support, accessory, data, handle)
                     .await;
 
                 match resp {
                     Ok(v) => {
                         if let Some(v) = v {
-                            self.prepared_reply = Some(Reply {
-                                payload: v,
-                                handle: event.handle(),
-                            });
+                            self.prepared_reply = Some(Reply { payload: v, handle });
 
                             let reply = trouble_host::att::AttRsp::Write;
-                            event.into_payload().reply(reply).await?;
+                            payload.reply(reply).await?;
                             return Ok(None);
                         } else {
                             todo!("unhandled event");
@@ -1451,7 +1459,9 @@ impl<'c> HapPeripheralContext<'c> {
                                 .characteristic
                                 .as_ref()
                                 .ok_or(InterfaceError::CharacteristicObjectNotProvided(char_id))?
-                                .indicate(conn, &[]) // Indicate with empty payload, iOS will retrieve.
+                                // Indicate with empty payload, iOS will retrieve. `store: false`
+                                // since there is no value to write back into the attribute table.
+                                .indicate_raw(conn, &[], false)
                                 .await
                                 .map_err(|_e| InterfaceError::CharacteristicNoIndicate(char_id))?
                         }
@@ -1491,10 +1501,12 @@ impl<'c> HapPeripheralContext<'c> {
                                 }
                                 GattEvent::Write(event) => {
                                     if SUPER_VERBOSE {
-                                        info!(
-                                            "[gatt] Write Event to Level Characteristic: {:?}",
-                                            event.data()
-                                        );
+                                        event.with_data(|_offset, data| {
+                                            info!(
+                                                "[gatt] Write Event to Level Characteristic: {:?}",
+                                                data
+                                            );
+                                        });
                                     }
                                 }
                                 GattEvent::Other(t) => {
@@ -1515,6 +1527,14 @@ impl<'c> HapPeripheralContext<'c> {
                                             }
                                         }
                                         info!("[gatt] other event {:?}", peek.incoming());
+                                    }
+                                }
+                                GattEvent::NotAllowed(event) => {
+                                    if SUPER_VERBOSE {
+                                        info!(
+                                            "[gatt] not-allowed event on handle: {}",
+                                            event.handle()
+                                        );
                                     }
                                 } //_ => {}
                             };
@@ -1705,20 +1725,12 @@ impl<'c> HapPeripheralContext<'c> {
         C: Controller,
         M: RawMutex,
         const ATT_MAX: usize,
-        const CCCD_MAX: usize,
         const CONN_MAX: usize,
     >(
         &mut self,
         accessory: &mut impl crate::AccessoryInterface,
         support: &mut impl PlatformSupport,
-        server: &'server AttributeServer<
-            'values,
-            M,
-            DefaultPacketPool,
-            ATT_MAX,
-            CCCD_MAX,
-            CONN_MAX,
-        >,
+        server: &'server AttributeServer<'values, M, DefaultPacketPool, ATT_MAX, CONN_MAX>,
         peripheral: &mut Peripheral<'peripheral, C, DefaultPacketPool>,
     ) -> Result<(), HapBleError> {
         async {

@@ -11,9 +11,13 @@ edition = "2024"
 micro_hap = {path="../micro_hap/", features=["log"]}
 
 # Parts of embassy that are necessary.
-embassy-sync = { version = "0.7.2", features=["std"] }
+embassy-sync = { version = "0.8", features=["std"] }
 embassy-futures = "0.1.1"
-embassy-time = "0.5"
+# `generic-queue-8` makes embassy-time provide its own timer queue. Without it,
+# embassy-time-queue-utils delegates to the embassy-executor's integrated timer
+# queue (an `__embassy_time_queue_item_from_waker` symbol the executor defines),
+# which these tokio-driven host examples don't link — so select the generic queue.
+embassy-time = { version = "0.5.1", features = ["std", "generic-queue-8"] }
 
 
 # Helpers to run main.
@@ -24,18 +28,20 @@ static_cell = "2.1"
 qrcode = { version = "0.14.1", default-features = false  }
 
 # Bluetooth stack and deps to use the linux bt-hci interface.
-trouble-host = { features = [
+trouble-host = { version = "0.7.0", features = [
     "peripheral",
     "default-packet-pool-mtu-1024",
     "log",
-    ], git = "https://github.com/embassy-rs/trouble", rev = "51cf300cb4951370ce043ffe5f67594a420cfd3e" }
- #   ], path = "../../trouble/host" }
-bt-hci-linux = {git = "https://github.com/embassy-rs/trouble", rev = "51cf300cb4951370ce043ffe5f67594a420cfd3e"}
-#bt-hci-linux = {path = "../../trouble/bt-hci-linux"}
-    #git = "https://github.com/embassy-rs/trouble", rev = "26ec6794d0a976dd91cd694b631c72b16ddf651b"
+    ] }
+# bt-hci-linux is not yet published on crates.io for bt-hci 0.9 (the published
+# 0.1.0 still targets bt-hci 0.8, which conflicts with trouble-host 0.7's
+# bt-hci 0.9 requirement). Pin it to the trouble repo until a compatible release
+# ships. Note: this git dependency needs GitHub egress to fetch — CI and local
+# builds have it; the Claude Code cloud sandbox routes git through a repo-scoped
+# proxy, so a cache-warming step is required there (see README).
+bt-hci-linux = { git = "https://github.com/embassy-rs/trouble", rev = "9a12e5a4b776c415ccd14cd8376048b48a3b6f15" }
 
-
-bt-hci = { version = "0.6", default-features = false, features=["log"] }
+bt-hci = { version = "0.9", default-features = false, features=["log"] }
 tokio = { version = "1", features = [
     "io-util",
     "net",

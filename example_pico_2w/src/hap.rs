@@ -369,19 +369,17 @@ pub async fn run<'p, 'cyw, C>(
     info!("pairing_handles: {:?}", pairing_handles);
     // info!("temperature_handles: {:?}", temperature_handles);
 
-    let mut resources: HostResources<DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
+    let mut resources: HostResources<C, DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
         HostResources::new();
 
-    let stack = trouble_host::new(controller, &mut resources).set_random_address(address);
-    let Host {
-        mut peripheral,
-        runner,
-        ..
-    } = stack.build();
+    let stack = trouble_host::new(controller, &mut resources)
+        .set_random_address(address)
+        .build();
+    let mut peripheral = stack.peripheral();
+    let runner = stack.runner();
 
-    const CCCD_MAX: usize = 32;
     const CONNECTIONS_MAX: usize = 3;
-    let server = trouble_host::prelude::AttributeServer::<_, _, _, CCCD_MAX, CONNECTIONS_MAX>::new(
+    let server = trouble_host::prelude::AttributeServer::<_, _, _, CONNECTIONS_MAX>::new(
         attribute_table,
     );
 

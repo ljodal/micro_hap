@@ -389,7 +389,6 @@ pub async fn example_hap_loop<
     C: Controller,
     M: RawMutex,
     const ATT_MAX: usize,
-    const CCCD_MAX: usize,
     const CONN_MAX: usize,
 >(
     address: Address,
@@ -397,21 +396,22 @@ pub async fn example_hap_loop<
     ctx: &mut HapPeripheralContext<'c>,
     accessory: &mut impl micro_hap::AccessoryInterface,
     support: &mut impl PlatformSupport,
-    server: &'server AttributeServer<'values, M, DefaultPacketPool, ATT_MAX, CCCD_MAX, CONN_MAX>,
+    server: &'server AttributeServer<'values, M, DefaultPacketPool, ATT_MAX, CONN_MAX>,
 ) where
     C: Controller
         + ControllerCmdSync<LeReadLocalSupportedFeatures>
         + ControllerCmdSync<LeSetDataLength>,
 {
-    let mut resources: HostResources<DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
+    let mut resources: HostResources<C, DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
         HostResources::new();
 
-    let stack = trouble_host::new(controller, &mut resources).set_random_address(address);
-    let Host {
-        mut peripheral,
-        runner,
-        ..
-    } = stack.build();
+    // trouble-host 0.7 replaced the `Host { peripheral, runner, .. }` destructure with
+    // accessor methods on the built `Stack`.
+    let stack = trouble_host::new(controller, &mut resources)
+        .set_random_address(address)
+        .build();
+    let mut peripheral = stack.peripheral();
+    let runner = stack.runner();
 
     /// This is a background task that is required to run forever alongside any other BLE tasks.
     async fn ble_task<C: Controller, P: PacketPool>(mut runner: Runner<'_, C, P>) {

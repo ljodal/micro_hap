@@ -144,13 +144,13 @@ macro_rules! add_facade_characteristic_props {
                     name: stringify!($characteristic_uuid),
                 },
             )?;
-            value_store.copy_from_slice(trouble_host::types::gatt_traits::AsGatt::as_gatt(
-                &iid_value,
-            ));
-            let props = [CharacteristicProp::Read];
             let _descriptor_object = characteristic_builder.add_descriptor::<&[u8], _>(
                 descriptor::CHARACTERISTIC_INSTANCE_UUID,
-                &props,
+                trouble_host::attribute::AttPermissions {
+                    read: trouble_host::attribute::PermissionLevel::Allowed,
+                    write: trouble_host::attribute::PermissionLevel::NotAllowed,
+                },
+                trouble_host::types::gatt_traits::AsGatt::as_gatt(&iid_value),
                 value_store,
             );
             // info!("_descriptor_object.handle: {}", _descriptor_object.handle());

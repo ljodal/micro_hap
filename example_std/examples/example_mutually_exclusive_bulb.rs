@@ -55,18 +55,10 @@ mod services {
             'values,
             M: RawMutex,
             const ATT_MAX: usize,
-            const CCCD_MAX: usize,
             const CONN_MAX: usize,
         >(
             &self,
-            server: &'server AttributeServer<
-                'values,
-                M,
-                DefaultPacketPool,
-                ATT_MAX,
-                CCCD_MAX,
-                CONN_MAX,
-            >,
+            server: &'server AttributeServer<'values, M, DefaultPacketPool, ATT_MAX, CONN_MAX>,
         ) -> Result<Service, HapBleError> {
             let mut service = Service {
                 ble_handle: Some(self.handle),

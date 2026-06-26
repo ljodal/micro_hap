@@ -98,7 +98,7 @@ mod hap_lightbulb {
         let address = make_address(AddressType::Random);
         info!("Our address = {:?}", address);
 
-        let mut resources: HostResources<DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
+        let mut resources: HostResources<C, DefaultPacketPool, CONNECTIONS_MAX, L2CAP_CHANNELS_MAX> =
             HostResources::new();
 
         let mut attribute_buffer: &mut [u8] = {
@@ -157,19 +157,16 @@ mod hap_lightbulb {
 
         // https://github.com/embassy-rs/trouble/blob/ed3e2233318962300014bceab75ba70b3a00d88f/host-macros/src/server.rs#L202
 
-        let stack = trouble_host::new(controller, &mut resources).set_random_address(address);
-        let Host {
-            mut peripheral,
-            runner,
-            ..
-        } = stack.build();
+        let stack = trouble_host::new(controller, &mut resources)
+            .set_random_address(address)
+            .build();
+        let mut peripheral = stack.peripheral();
+        let runner = stack.runner();
 
-        const CCCD_MAX: usize = 32;
         const CONNECTIONS_MAX: usize = 3;
-        let server =
-            trouble_host::prelude::AttributeServer::<_, _, _, CCCD_MAX, CONNECTIONS_MAX>::new(
-                attribute_table,
-            );
+        let server = trouble_host::prelude::AttributeServer::<_, _, _, CONNECTIONS_MAX>::new(
+            attribute_table,
+        );
 
         // Create this specific accessory.
         // https://github.com/apple/HomeKitADK/blob/fb201f98f5fdc7fef6a455054f08b59cca5d1ec8/Applications/Lightbulb/DB.c#L472

@@ -9,14 +9,16 @@ autobins = true
 [dependencies]
 
 # Core embassy functionality.
-embassy-embedded-hal = { version = "0.5", features = ["defmt", "time"] }
-embassy-sync = { version = "0.7.2", features = ["defmt"] }
-embassy-time = { version = "0.5", features = [
+embassy-embedded-hal = { version = "0.6", features = ["defmt", "time"] }
+embassy-sync = { version = "0.8", features = ["defmt"] }
+embassy-time = { version = "0.5.1", features = [
     "defmt",
     "defmt-timestamp-uptime",
 ] , default-features=false}
-#embassy-time = { version = "0.5.0", path = "../../embassy/embassy-time"}
-embassy-usb = { version = "0.5.0", features = ["defmt"] }
+# embassy-usb isn't pinned via [patch] (nothing else pulls it from crates.io), so
+# it references the embassy git rev directly. Keep the rev in sync with the
+# [patch.crates-io] embassy pins below.
+embassy-usb = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de", features = ["defmt"] }
 
 # For the sd card.
 embedded-sdmmc = "0.7.0"
@@ -27,7 +29,7 @@ cyw43 = { features = [
     "defmt",
     "firmware-logs",
     "bluetooth",
-],version = "0.6.0" }
+],version = "0.7" }
 
 # Misc stuff to make board work.
 critical-section = "1.2.0"
@@ -60,23 +62,21 @@ chacha20 = "0.9.1"
 
 [target.'cfg(target_arch = "arm")'.dependencies]
 micro_hap = { path="../micro_hap/", features=["defmt"]} #, features = ["defmt"]
-#trouble-host = { version = "0.2.4", features = ["defmt"] }
-trouble-host = { features = [
+trouble-host = { version = "0.7", features = [
     "peripheral",
     "default-packet-pool-mtu-1024",
-    ], git = "https://github.com/embassy-rs/trouble", rev = "51cf300cb4951370ce043ffe5f67594a420cfd3e" }
-#], path = "../../trouble/host" }
+    ] }
 # All actual hardware dependencies that don't compile on x86 go here.
 cortex-m = { version = "0.7.6", features = ["inline-asm"] }
 cortex-m-rt = "0.7.0"
-embassy-executor = { version = "0.9.1", features = [
-    "arch-cortex-m",
+embassy-executor = { version = "0.10", features = [
+    "platform-cortex-m",
     "executor-thread",
     "executor-interrupt",
     "defmt",
     #"task-arena-size-40960",
 ] }
-embassy-rp = { version = "0.9.0", features = [
+embassy-rp = { version = "0.10", features = [
     "defmt",
     "unstable-pac",
     "time-driver",
@@ -89,7 +89,7 @@ embassy-rp = { version = "0.9.0", features = [
    # "boot2-ram-memcpy",
     #"run-from-ram",
 ] }
-cyw43-pio = {   features = ["defmt"], version="0.9.0" }
+cyw43-pio = {   features = ["defmt"], version="0.10" }
 embassy-futures = "0.1.2"
 
 
@@ -102,5 +102,19 @@ smol = "2.0.2"
 std = []
 
 
+# The published cyw43 0.7.0 on crates.io is built against bt-hci 0.8, but
+# trouble-host 0.7 needs bt-hci 0.9. cyw43 only moved onto bt-hci 0.9 in the
+# embassy git tree (no crates.io release carries it yet), so cyw43 — and the
+# embassy crates it shares a version/`links` value with — must come from git.
+# This is the same rev verified to work in the Veldreid hub-pico crate. Bump to a
+# crates.io release once a cyw43 with bt-hci 0.9 ships.
 [patch.crates-io]
-bt-hci = {  git = 'https://github.com/embassy-rs/bt-hci.git', package="bt-hci" }
+cyw43 = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+cyw43-pio = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-rp = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-sync = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-time = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-time-driver = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-time-queue-utils = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-futures = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-embedded-hal = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }

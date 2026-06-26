@@ -308,7 +308,21 @@ async fn test_hap_worker(
 
     // it would be nice if we understood why the handle ids are different.
     let handle_pair_setup = 84;
-    let handle_pair_verify = 87;
+    // The BLE attribute handle the attribute table assigns to pair-verify is the
+    // one piece of recorded state that must match the live table: once a secure
+    // session is active, `handle_write_incoming` compares the written handle
+    // against this to decide whether the payload is plaintext (pair-verify always
+    // is) or encrypted. trouble-host changes its handle numbering between releases
+    // (e.g. 87 under 0.5, 50 under 0.7), so derive it from the table instead of
+    // hardcoding the recording's value. The recorded HAP payloads are unaffected:
+    // they key off HAP instance ids, not BLE handles.
+    let handle_pair_verify = ctx
+        .get_service_by_uuid(&crate::service::PAIRING.into())
+        .expect("pairing service should exist")
+        .get_characteristic_by_uuid(&crate::characteristic::PAIRING_PAIR_VERIFY.into())
+        .expect("pair-verify characteristic should exist")
+        .ble_ref()
+        .handle;
     let handle_pair_pairings = 0x5d;
     let handle_hardware_revision = 0x36;
     let handle_serial_number = 0x30;
