@@ -108,10 +108,21 @@ std = []
 # embassy crates it shares a version/`links` value with — must come from git.
 # This is the same rev verified to work in the Veldreid hub-pico crate. Bump to a
 # crates.io release once a cyw43 with bt-hci 0.9 ships.
+#
+# embassy-executor MUST be pinned here too. The executor's integrated timer queue
+# lives in a separate singleton crate (embassy-executor-timer-queue): the executor
+# defines the global `__embassy_time_queue_item_from_waker` symbol and the
+# TimerQueueItem layout, and embassy-time reads them via embassy-time-queue-utils.
+# If embassy-executor came from crates.io while embassy-time comes from git, the
+# graph would pull *two* embassy-executor-timer-queue copies, the executor's queue
+# and embassy-time's view of it would desync, and `Timer::after` would never fire
+# (a silent runtime hang — BLE bring-up stalls). The git rev provides 0.10.0,
+# which satisfies this crate's `embassy-executor = "0.10"`.
 [patch.crates-io]
 cyw43 = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
 cyw43-pio = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
 embassy-rp = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
+embassy-executor = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
 embassy-sync = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
 embassy-time = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
 embassy-time-driver = { git = "https://github.com/embassy-rs/embassy.git", rev = "1d3c3de" }
